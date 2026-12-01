@@ -1,13 +1,13 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { Suspense, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AuthBreadcrumb, Button, Loader } from "@/components/ui";
 import { BadgeCheck, AlertCircle, Mail } from "lucide-react";
 import { useVerifyEmail } from "@/hooks/Auth/useVerifyEmail";
 
-export default function EmailVerificationPage() {
+function EmailVerificationContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
@@ -139,5 +139,19 @@ export default function EmailVerificationPage() {
         </div>
       </main>
     </div>
+  );
+}
+
+export default function EmailVerificationPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <Loader size="lg" />
+        </div>
+      }
+    >
+      <EmailVerificationContent />
+    </Suspense>
   );
 }

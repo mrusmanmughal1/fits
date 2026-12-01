@@ -1,3 +1,4 @@
+const path = require("path");
 const swaggerJSDoc = require("swagger-jsdoc");
 
 const options = {
@@ -11,8 +12,8 @@ const options = {
     },
     servers: [
       {
-        url: "http://localhost:5000",
-        description: "Development Server",
+        url: process.env.API_URL || "http://localhost:5000",
+        description: process.env.API_URL ? "Production Server" : "Development Server",
       },
     ],
     components: {
@@ -135,7 +136,7 @@ const options = {
     ],
   },
   // Paths to files containing OpenAPI definitions
-  apis: ["./routes/*.js"],
+  apis: [path.join(__dirname, "../routes/*.js")],
 };
 
 const swaggerSpec = swaggerJSDoc(options);

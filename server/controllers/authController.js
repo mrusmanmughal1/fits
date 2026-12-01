@@ -6,10 +6,21 @@ const { sendMail } = require("../utils/mailer");
 const { isStrongPassword } = require("../utils/Helpers");
 const { STRONG_PASSWORD_MESSAGE } = require("../schemas/auth");
 const JWT_SECRET = process.env.JWT_SECRET;
-const ACCESS_EXP = process.env.ACCESS_TOKEN_EXP;
-const REFRESH_DAYS = Number(process.env.REFRESH_TOKEN_DAYS);
+const ACCESS_EXP = process.env.ACCESS_TOKEN_EXP || "15m";
+const REFRESH_DAYS = Number(process.env.REFRESH_TOKEN_DAYS || 30);
 const EMAIL_VERIFY_MINUTES = Number(process.env.EMAIL_VERIFY_MINUTES || 60);
 const RESET_TOKEN_MINUTES = Number(process.env.RESET_TOKEN_MINUTES || 60);
+const IS_PRODUCTION =
+  process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
+
+function getRefreshCookieOptions(expiresAt) {
+  return {
+    httpOnly: true,
+    sameSite: IS_PRODUCTION ? "none" : "lax",
+    secure: IS_PRODUCTION,
+    expires: expiresAt,
+  };
+}
 function sha256Hex(input) {
   return crypto.createHash("sha256").update(String(input)).digest("hex");
 }
@@ -116,8 +127,8 @@ async function login(req, res, next) {
       return res
         .status(400)
         .json({ message: "Please verify your email first" });
-    if (!user.status)
-      return res.status(400).json({
+    if (!user.status || user.status === "blocked")
+      return res.status(403).json({
         message:
           "Your account has been deactivated. Please contact the administrator for assistance.",
       });
@@ -133,13 +144,7 @@ async function login(req, res, next) {
     await user.save();
 
     // set refresh token as HttpOnly cookie
-    const cookieOpts = {
-      httpOnly: true,
-      sameSite: "strict",
-      secure: false,
-      expires: expiresAt,
-    };
-    res.cookie("refreshToken", refreshToken, cookieOpts);
+    res.cookie("refreshToken", refreshToken, getRefreshCookieOptions(expiresAt));
     res.json({
       data: {
         success: true,
@@ -198,12 +203,7 @@ async function refresh(req, res, next) {
     await user.save();
 
     const accessToken = generateAccessToken(user);
-    res.cookie("refreshToken", newRefresh, {
-      httpOnly: true,
-      sameSite: "strict",
-      secure: process.env.NODE_ENV === "production",
-      expires: expiresAt,
-    });
+    res.cookie("refreshToken", newRefresh, getRefreshCookieOptions(expiresAt));
     res.json({
       message: "Token refreshed successfully",
       data: { accessToken, expiresIn: ACCESS_EXP },

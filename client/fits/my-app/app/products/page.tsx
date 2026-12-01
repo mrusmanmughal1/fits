@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { Formik } from "formik";
 import * as Yup from "yup";
@@ -18,7 +18,7 @@ import { ProductsBody } from "./_components/ProductsBody";
 import { SIZE_OPTIONS, COLOR_OPTIONS } from "./_components/constants";
 import { effectivePrice, FilterValues, SortOption } from "./_components/utils";
 
-export default function ProductsPage() {
+function ProductsPageContent() {
   const searchParams = useSearchParams();
   const search = searchParams.get("search") || undefined;
   const category = searchParams.get("category") || undefined;
@@ -175,5 +175,19 @@ export default function ProductsPage() {
         </Formik>
       </main>
     </div>
+  );
+}
+
+export default function ProductsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <Loader size="lg" />
+        </div>
+      }
+    >
+      <ProductsPageContent />
+    </Suspense>
   );
 }

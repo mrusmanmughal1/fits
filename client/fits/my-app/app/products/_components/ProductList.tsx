@@ -2,7 +2,7 @@
 
 import React from "react";
 import type { Product } from "@/types";
-import { ProductCard } from "@/components/features/ProductCard";
+import { ProductCard } from "@/app/products/_components/ProductCard";
 import { ProductListItem } from "@/components/features/ProductListItem";
 
 interface ProductListProps {

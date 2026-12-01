@@ -10,4 +10,4 @@ export {
   useUpdateReview,
   useDeleteReview,
 } from "./Reviews/useReviews";
-
+export { useUsers, useUpdateUser } from "./Users/useUsers";

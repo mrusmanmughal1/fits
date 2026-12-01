@@ -12,11 +12,7 @@ export function setAccessToken(token: string) {
   localStorage.setItem(ACCESS_TOKEN_KEY, token);
 }
 
-export function setAuthTokens({
-  accessToken,
-}: {
-  accessToken: string;
-}) {
+export function setAuthTokens({ accessToken }: { accessToken: string }) {
   if (accessToken) setAccessToken(accessToken);
 }
 

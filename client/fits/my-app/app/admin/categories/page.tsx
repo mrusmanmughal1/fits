@@ -21,13 +21,15 @@ export default function AdminCategoriesPage() {
   const [search, setSearch] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
-  const { data, isLoading } = useAdminCategories({ page, limit: 10, search });
+  const { data: categoriesData, isLoading } = useAdminCategories({
+    page,
+    limit: 10,
+    search,
+  });
   const { mutate: deleteCategory, isPending: isDeleting } = useDeleteCategory();
-
   const handleDelete = (id: string) => {
     setDeleteId(id);
   };
-
   const confirmDelete = () => {
     if (deleteId) {
       deleteCategory(deleteId, {
@@ -36,8 +38,8 @@ export default function AdminCategoriesPage() {
     }
   };
 
-  const categories = data?.data || [];
-  const total = data?.total || 0;
+  const categories = categoriesData?.data || [];
+  const total = categoriesData?.meta?.total || 0;
 
   return (
     <div className="p-2 space-y-6">
@@ -101,7 +103,7 @@ export default function AdminCategoriesPage() {
               ) : (
                 categories.map((category, index) => (
                   <tr
-                    key={category.id || index}
+                    key={category._id || index}
                     className="hover:bg-gray-50 transition-colors group"
                   >
                     <td className="px-6 py-4">
@@ -136,13 +138,13 @@ export default function AdminCategoriesPage() {
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex justify-end gap-2">
-                        <Link href={`/admin/categories/edit/${category.id}`}>
+                        <Link href={`/admin/categories/edit/${category._id}`}>
                           <button className="p-2 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-all">
                             <Edit2 className="w-5 h-5" />
                           </button>
                         </Link>
                         <button
-                          onClick={() => handleDelete(category.id)}
+                          onClick={() => handleDelete(category._id)}
                           disabled={isDeleting}
                           className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all disabled:opacity-50"
                         >

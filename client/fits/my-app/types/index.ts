@@ -5,8 +5,13 @@ export interface Product {
   id: string;
   _id: string;
   name: string;
+  slug?: string;
   price: number;
   salePrice?: number;
+  discountPrice?: number;
+  costPrice?: number;
+  stock?: number;
+  minStockThreshold?: number;
   images?: string[];
   imageAlt?: string;
   badge?: string;
@@ -14,10 +19,18 @@ export interface Product {
   description?: string;
   category?: string;
   inStock?: boolean;
-  brand?: string;
+  brand?: string | { _id: string; name: string; logo?: string };
   reference?: string;
   condition?: string;
   rating?: number;
+  specifications?: { _id?: string; key: string; value: string }[];
+  features?: string[];
+  isFeatured?: boolean;
+  status?: "Draft" | "Published" | "Archived" | "Active";
+  seo?: {
+    metaTitle?: string;
+    metaDescription?: string;
+  };
   colors?: { name: string; value: string }[];
   sizes?: string[];
   dimensions?: string[];
@@ -52,9 +65,19 @@ export interface CartItem extends Product {
 
 export interface User {
   id: string;
-  name: string;
+  _id?: string;
+  firstname?: string;
+  lastname?: string;
+  name?: string;
   email: string;
   avatar?: string;
+  phone?: string;
+  role?: "admin" | "user";
+  status?: "active" | "blocked";
+  isEmailVerified?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+  lastLogin?: string;
 }
 
 // Button variants

@@ -75,7 +75,7 @@ export const MiniLoader: React.FC<{ className?: string }> = ({ className }) => {
 
 export const PageLoader: React.FC = () => {
   return (
-    <div className="fixed inset-0 z-[9999] bg-white/80 backdrop-blur-md flex items-center justify-center">
+    <div className="fixed inset-0 z-[9999] bg-white flex items-center justify-center">
       <Loader size="lg" />
     </div>
   );

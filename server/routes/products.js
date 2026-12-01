@@ -52,6 +52,7 @@ const ctrl = require("../controllers/productsController");
  *         description: Product not found
  */
 router.get("/", ctrl.listProducts);
+router.get("/search", ctrl.searchProductsQuick);
 router.get("/:id", validate(idParam, "params"), ctrl.getProduct);
 
 module.exports = router;

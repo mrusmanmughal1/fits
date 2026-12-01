@@ -1,5 +1,6 @@
 // Application constants
 import logo from "@/public/logo.png";
+
 export const BRAND_NAME = logo;
 export const BRAND_TAGLINE = "The best place to buy and sell electronics";
 export const CATEGORY_API_BASE =
@@ -89,7 +90,7 @@ export const BRANDS = [
 // Service guarantees
 export const SERVICE_GUARANTEES = [
   {
-    icon: "truck",
+    icon: "<Truck />",
     title: "Free Express Shipping Today",
     description: "Fast and reliable delivery",
   },

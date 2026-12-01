@@ -9,4 +9,8 @@ const productIdParam = z.object({
   productId: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid product id"),
 });
 
-module.exports = { addToCart, productIdParam };
+const updateCartItem = z.object({
+  quantity: z.coerce.number().int().positive(),
+});
+
+module.exports = { addToCart, productIdParam, updateCartItem };

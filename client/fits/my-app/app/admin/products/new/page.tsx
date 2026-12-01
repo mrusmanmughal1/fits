@@ -1,6 +1,4 @@
 "use client";
-
-import React from "react";
 import { useRouter } from "next/navigation";
 import { ProductForm } from "@/components/admin/ProductForm";
 import { useCreateProduct } from "@/hooks/Products/useProducts";
@@ -11,9 +9,8 @@ import { CreateProductPayload } from "@/services/products";
 export default function NewProductPage() {
   const router = useRouter();
 
-  const { data: brands = [], isLoading: isLoadingBrands } = useBrands();
-  const { data: categories = [], isLoading: isLoadingCategories } =
-    useCategories();
+  const { data: brands = [] } = useBrands();
+  const { data: categories = [] } = useCategories();
   const { mutate: createProduct, isPending: isCreating } = useCreateProduct();
 
   const handleSubmit = (data: CreateProductPayload) => {
@@ -23,8 +20,6 @@ export default function NewProductPage() {
       },
     });
   };
-  console.log(brands, "brands");
-  console.log(categories, "categories");
 
   // if (isLoadingBrands || isLoadingCategories) {
   //   return (

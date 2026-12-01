@@ -1,17 +1,19 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Field, Form, Formik } from "formik";
 import * as Yup from "yup";
 import toast from "react-hot-toast";
-import { Lock } from "lucide-react";
+import { Lock, Tag, X } from "lucide-react";
 
 import { Breadcrumb, Button } from "@/components/ui";
 import { useCart } from "@/contexts/CartContext";
 import { formatPrice } from "@/lib/utils";
+import { ordersService } from "@/services/orders";
+import { couponsService, ValidateCouponResponse } from "@/services/coupons";
 import type { CartItem, Product } from "@/types";
 
 type PaymentMethod = "card" | "cod";
@@ -67,6 +69,11 @@ const DUMMY_CART_ITEMS: CartItem[] = [
 
 export default function CheckoutPage() {
   const router = useRouter();
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] =
+    useState<ValidateCouponResponse | null>(null);
+  const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
+
   const {
     items,
     getTotalItems,
@@ -182,8 +189,61 @@ export default function CheckoutPage() {
           onSubmit={async (values, helpers) => {
             if (effectiveItems.length === 0) return;
             try {
-              // demo checkout: in real app send to backend
-              await new Promise((r) => setTimeout(r, 600));
+              const subtotalVal = isUsingDummyCart
+                ? effectiveItems.reduce((sum, item) => {
+                    const price = item.salePrice || item.price;
+                    return sum + price * item.quantity;
+                  }, 0)
+                : getSubtotal();
+              const shippingVal = isUsingDummyCart
+                ? subtotalVal > 0
+                  ? 7
+                  : 0
+                : getShipping();
+              const taxVal = isUsingDummyCart ? 0 : getTax();
+              const discountVal = appliedCoupon?.discountAmount || 0;
+              const totalVal = Math.max(
+                0,
+                (isUsingDummyCart
+                  ? subtotalVal + shippingVal + taxVal
+                  : getTotal()) - discountVal,
+              );
+
+              const cleanDigits = values.cardNumber.replace(/\D/g, "");
+
+              await ordersService.createOrder({
+                customerName: `${values.firstName} ${values.lastName}`.trim(),
+                customerEmail: values.email,
+                customerPhone: values.phone,
+                items: effectiveItems.map((item) => ({
+                  product: item._id || item.id,
+                  name: item.name,
+                  price: item.salePrice || item.price,
+                  quantity: item.quantity,
+                  image: item.images?.[0],
+                })),
+                subtotal: subtotalVal,
+                shippingCost: shippingVal,
+                taxAmount: taxVal,
+                discountAmount: discountVal,
+                couponCode: appliedCoupon?.coupon.code || undefined,
+                totalAmount: totalVal,
+                paymentMethod: values.paymentMethod,
+                paymentDetails:
+                  values.paymentMethod === "card" && cleanDigits.length >= 4
+                    ? { cardLast4: cleanDigits.slice(-4) }
+                    : undefined,
+                shippingAddress: {
+                  line1: values.address1,
+                  line2: values.address2 || undefined,
+                  city: values.city,
+                  state: values.state,
+                  postalCode: values.zip,
+                  country: values.country,
+                },
+                notes: values.notes || undefined,
+              });
+
               if (!isUsingDummyCart) clearCart();
               toast.success("Order placed successfully", {
                 id: "checkout-success",
@@ -560,6 +620,88 @@ export default function CheckoutPage() {
 
                     <div className="my-5 border-t border-gray-200" />
 
+                    {/* Coupon / Promo Code */}
+                    <div className="mb-5">
+                      <label className="block text-xs font-medium text-gray-600 mb-2">
+                        Promo / Coupon Code
+                      </label>
+                      {appliedCoupon ? (
+                        <div className="flex items-center justify-between gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs">
+                          <div className="flex items-center gap-2 text-emerald-800 font-semibold">
+                            <Tag className="w-3.5 h-3.5" />
+                            <span>{appliedCoupon.coupon.code}</span>
+                            <span className="text-emerald-700 font-normal">
+                              (-{formatPrice(appliedCoupon.discountAmount)})
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAppliedCoupon(null);
+                              setCouponInput("");
+                            }}
+                            aria-label="Remove coupon"
+                            className="text-emerald-700 hover:text-emerald-900"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={couponInput}
+                            onChange={(e) =>
+                              setCouponInput(e.target.value.toUpperCase())
+                            }
+                            placeholder="Enter code (e.g. SAVE20)"
+                            className="flex-1 px-3 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={!couponInput.trim() || isApplyingCoupon}
+                            isLoading={isApplyingCoupon}
+                            onClick={async () => {
+                              if (!couponInput.trim()) return;
+                              setIsApplyingCoupon(true);
+                              try {
+                                const res = await couponsService.validateCoupon({
+                                  code: couponInput.trim(),
+                                  customerEmail: formik.values.email || undefined,
+                                  subtotal,
+                                  items: effectiveItems.map((item) => ({
+                                    product: item._id || item.id,
+                                    category: item.category,
+                                    price: item.salePrice || item.price,
+                                    quantity: item.quantity,
+                                  })),
+                                });
+                                setAppliedCoupon(res.data);
+                                toast.success(
+                                  res.message || "Coupon applied!",
+                                );
+                              } catch (err: unknown) {
+                                const message =
+                                  (
+                                    err as {
+                                      response?: { data?: { message?: string } };
+                                    }
+                                  )?.response?.data?.message ||
+                                  "Invalid coupon code";
+                                toast.error(message);
+                              } finally {
+                                setIsApplyingCoupon(false);
+                              }
+                            }}
+                          >
+                            Apply
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+
                     <div className="space-y-2 text-sm">
                       <div className="flex justify-between">
                         <span className="text-gray-600">Subtotal</span>
@@ -579,6 +721,14 @@ export default function CheckoutPage() {
                           {formatPrice(tax)}
                         </span>
                       </div>
+                      {appliedCoupon && appliedCoupon.discountAmount > 0 && (
+                        <div className="flex justify-between text-emerald-600">
+                          <span>Discount ({appliedCoupon.coupon.code})</span>
+                          <span className="font-semibold">
+                            -{formatPrice(appliedCoupon.discountAmount)}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="mt-4 pt-4 border-t border-gray-200 flex justify-between items-center">
@@ -586,7 +736,12 @@ export default function CheckoutPage() {
                         Total
                       </span>
                       <span className="text-base font-semibold text-gray-900">
-                        {formatPrice(total)}
+                        {formatPrice(
+                          Math.max(
+                            0,
+                            total - (appliedCoupon?.discountAmount || 0),
+                          ),
+                        )}
                       </span>
                     </div>
                   </div>

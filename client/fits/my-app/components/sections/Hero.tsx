@@ -101,7 +101,7 @@ export const Hero: React.FC = () => {
                     <Button
                       variant="primary"
                       size="lg"
-                      className="  px-10 !py-2  border-primary border bg-transparent !text-primary  hover:bg-primary hover:text-white transition-all duration-300 shadow-sm"
+                      className="bg-transparent hover:bg-primary !text-primary hover:!text-white"
                     >
                       {slide.buttonText}
                     </Button>

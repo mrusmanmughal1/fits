@@ -1,14 +1,15 @@
-import { CATEGORY_API_BASE } from "@/constants";
 import http from "./http";
 export interface PaginatedResponse<T> {
   message: string;
-  data: T[];
-  meta: {
-    total: number;
-    page: number;
-    limit: number;
-    totalPages: number;
-    totalItems?: number;
+  data: {
+    data: T;
+    meta: {
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+      totalItems?: number;
+    };
   };
 }
 
@@ -25,10 +26,11 @@ export interface CategoryQuery {
 }
 
 export interface Category {
-  id: string;
+  _id: string;
   name: string;
   description?: string;
   image: string;
+  isActive: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -43,18 +45,15 @@ export interface CreateCategoryPayload {
 export const CategoryService = {
   // Get all categories
   getCategories: (params?: CategoryQuery) =>
-    http.get<ApiResponse<string[]>>("/categories", {
+    http.get<PaginatedResponse<Category[]>>("/categories", {
       params,
     }),
 
   // Get admin categories with full objects
   getAdminCategories: (params?: CategoryQuery) =>
-    http.get<ApiResponse<{ categories: Category[]; total: number }>>(
-      "/admin/categories",
-      {
-        params,
-      },
-    ),
+    http.get<PaginatedResponse<Category[]>>("/admin/categories", {
+      params,
+    }),
 
   // Create a new category
   createCategory: (payload: CreateCategoryPayload) =>

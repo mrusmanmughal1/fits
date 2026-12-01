@@ -7,7 +7,7 @@ const cartItemSchema = new Schema({
 
 const cartSchema = new Schema(
   {
-    name: { type: String, default: "default" },
+    user: { type: Types.ObjectId, ref: "User", required: true, unique: true },
     items: [cartItemSchema],
   },
   { timestamps: true }

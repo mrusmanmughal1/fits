@@ -396,8 +396,13 @@ async function updatePassword(req, res, next) {
 
 async function verifyEmail(req, res, next) {
   try {
-    const { token } = req.body;
+    const { token } = req.params;
     const tokenHash = sha256Hex(token);
+
+    // Debug: Check if user exists with this token at all
+    const userWithoutExpiry = await User.findOne({
+      emailVerificationTokenHash: tokenHash,
+    });
 
     const user = await User.findOne({
       emailVerificationTokenHash: tokenHash,

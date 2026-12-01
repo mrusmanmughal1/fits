@@ -11,6 +11,7 @@ import {
 } from "@/components";
 import { useProducts } from "@/hooks/Products/useProducts";
 import { SERVICE_GUARANTEES } from "@/constants";
+import { Truck, ShieldCheck, RefreshCcw } from "lucide-react";
 
 export default function Home() {
   const { data: newProductsData, isLoading: loadingNew } = useProducts({

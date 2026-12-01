@@ -7,6 +7,7 @@ import type { Product } from "@/types";
 import { Badge, Button } from "@/components/ui";
 import { isEmoji } from "@/lib/utils";
 import { StarRating } from "./StarRating";
+import { CompareButton } from "./CompareButton";
 
 interface ProductListItemProps {
   product: Product;
@@ -31,7 +32,7 @@ export const ProductListItem: React.FC<ProductListItemProps> = ({
   return (
     <div className="group flex flex-col sm:flex-row items-stretch gap-4 bg-white border border-gray-200 rounded-3xl p-4 sm:p-5 shadow-sm hover:shadow-md hover:border-primary/30 transition">
       <Link
-        href={`/products/${product.id}`}
+        href={`/products/${product._id || product.id}`}
         className="flex flex-col sm:flex-row items-center  justify-center gap-4 flex-1"
       >
         <div className="relative w-full sm:w-48 md:w-56 shrink-0 rounded-2xl bg-white border border-gray-100 overflow-hidden">
@@ -93,8 +94,8 @@ export const ProductListItem: React.FC<ProductListItemProps> = ({
         </div>
       </Link>
 
-      {onAddToCart && (
-        <div className="flex justify-center items-center  pb-1">
+      <div className="flex flex-col justify-center items-stretch gap-2 pb-1">
+        {onAddToCart && (
           <Button
             variant="outline"
             size="md"
@@ -103,8 +104,19 @@ export const ProductListItem: React.FC<ProductListItemProps> = ({
           >
             Add To Cart
           </Button>
-        </div>
-      )}
+        )}
+        <CompareButton
+          product={{
+            id: product._id || product.id,
+            name: product.name,
+            price: product.price,
+            salePrice: product.discountPrice || product.salePrice,
+            image: product.images?.[0],
+            category: product.category,
+          }}
+          className="w-full sm:w-auto min-w-[180px]"
+        />
+      </div>
     </div>
   );
 };

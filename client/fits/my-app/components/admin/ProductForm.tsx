@@ -12,18 +12,20 @@ import {
   FileText,
   Settings,
   Tag,
+  Globe,
+  Sparkles,
 } from "lucide-react";
 import { Button, Input, Select, Textarea } from "@/components/ui";
-import { CreateProductPayload } from "@/services/products";
+import { CreateProductPayload, ProductStatus } from "@/services/products";
 import { Brand } from "@/services/brands";
 import { Category } from "@/types";
 import { cn } from "@/lib/utils";
 
 interface ProductFormProps {
   initialData?: Partial<CreateProductPayload>;
-  onSubmit: (data: CreateProductPayload) => Promise<void>;
+  onSubmit: (data: CreateProductPayload) => void;
   isLoading?: boolean;
-  brands: Brand[];
+  brands: Brand[] | { data?: Brand[] };
   categories: string[];
 }
 
@@ -34,31 +36,52 @@ export const ProductForm: React.FC<ProductFormProps> = ({
   brands,
   categories,
 }) => {
-  const BrandsData = brands.data;
-  console.log(BrandsData, "brands");
-  console.log(categories, "categories");
-  const [formData, setFormData] = useState<Partial<CreateProductPayload>>({
+  const brandsList: Brand[] = Array.isArray(brands)
+    ? brands
+    : brands?.data || [];
+
+  const normalizedInitialStatus: ProductStatus =
+    (initialData?.status as string) === "Active"
+      ? "Published"
+      : initialData?.status || "Published";
+
+  const [formData, setFormData] = useState<Partial<CreateProductPayload>>(() => ({
     name: "",
     slug: "",
     description: "",
     brand: "",
     category: "",
     price: 0,
-    discountPrice: 0,
+    discountPrice: undefined,
+    costPrice: 0,
     stock: 0,
-    images: [""],
-    specifications: [{ key: "", value: "" }],
-    features: [""],
+    minStockThreshold: 10,
     isFeatured: false,
-    status: "Active",
     ...initialData,
-  });
+    status: normalizedInitialStatus,
+    seo: {
+      metaTitle: initialData?.seo?.metaTitle || "",
+      metaDescription: initialData?.seo?.metaDescription || "",
+    },
+    images:
+      initialData?.images && initialData.images.length > 0
+        ? initialData.images
+        : [""],
+    specifications:
+      initialData?.specifications && initialData.specifications.length > 0
+        ? initialData.specifications
+        : [{ key: "", value: "" }],
+    features:
+      initialData?.features && initialData.features.length > 0
+        ? initialData.features
+        : [""],
+  }));
 
   const [activeTab, setActiveTab] = useState<
-    "general" | "details" | "media" | "inventory"
+    "general" | "details" | "media" | "inventory" | "seo"
   >("general");
 
-  // Auto-slug generation
+  // Auto-slug generation (only when creating a new product)
   useEffect(() => {
     if (!initialData && formData.name) {
       const slug = formData.name
@@ -75,7 +98,8 @@ export const ProductForm: React.FC<ProductFormProps> = ({
     >,
   ) => {
     const { name, value, type } = e.target;
-    const val = type === "number" ? parseFloat(value) : value;
+    const val =
+      type === "number" ? (value === "" ? undefined : parseFloat(value)) : value;
     setFormData((prev) => ({ ...prev, [name]: val }));
   };
 
@@ -124,14 +148,97 @@ export const ProductForm: React.FC<ProductFormProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit(formData as CreateProductPayload);
+
+    const cleanedImages = (formData.images || [])
+      .map((url) => url.trim())
+      .filter(Boolean);
+
+    const cleanedFeatures = (formData.features || [])
+      .map((feat) => feat.trim())
+      .filter(Boolean);
+
+    const cleanedSpecs = (formData.specifications || [])
+      .map((spec) => ({
+        key: (spec.key || "").trim(),
+        value: (spec.value || "").trim(),
+      }))
+      .filter((spec) => spec.key && spec.value);
+
+    const payload: CreateProductPayload = {
+      name: (formData.name || "").trim(),
+      description: (formData.description || "").trim(),
+      brand: formData.brand || "",
+      category: formData.category || "",
+      price: Number(formData.price ?? 0),
+      costPrice: Number(formData.costPrice ?? 0),
+      stock: Number(formData.stock ?? 0),
+      minStockThreshold: Number(formData.minStockThreshold ?? 10),
+      images: cleanedImages,
+      specifications: cleanedSpecs,
+      features: cleanedFeatures,
+      isFeatured: Boolean(formData.isFeatured),
+      status: formData.status || "Published",
+    };
+
+    if (formData.slug?.trim()) {
+      payload.slug = formData.slug.trim();
+    }
+
+    const metaTitle = formData.seo?.metaTitle?.trim();
+    const metaDescription = formData.seo?.metaDescription?.trim();
+    if (metaTitle || metaDescription) {
+      payload.seo = {
+        ...(metaTitle ? { metaTitle } : {}),
+        ...(metaDescription ? { metaDescription } : {}),
+      };
+    }
+
+    if (
+      formData.discountPrice !== undefined &&
+      !Number.isNaN(formData.discountPrice)
+    ) {
+      payload.discountPrice = Number(formData.discountPrice);
+    }
+
+    onSubmit(payload);
   };
+
+  const generateSlugFromName = () => {
+    if (!formData.name) return;
+    const slug = formData.name
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "");
+    setFormData((prev) => ({ ...prev, slug }));
+  };
+
+  const handleSeoChange = (
+    field: "metaTitle" | "metaDescription",
+    value: string,
+  ) => {
+    setFormData((prev) => ({
+      ...prev,
+      seo: {
+        ...prev.seo,
+        [field]: value,
+      },
+    }));
+  };
+
+  const categoryOptions = Array.from(
+    new Set([
+      ...(categories || []),
+      ...(formData.category ? [formData.category] : []),
+    ]),
+  ).map((c) => ({ label: c, value: c }));
 
   const tabs = [
     { id: "general", label: "General Info", icon: FileText },
     { id: "details", label: "Specifications", icon: Settings },
     { id: "media", label: "Media", icon: ImageIcon },
-    { id: "inventory", label: "Inventory", icon: Tag },
+    { id: "inventory", label: "Inventory & Status", icon: Tag },
+    { id: "seo", label: "SEO", icon: Globe },
   ];
 
   return (
@@ -194,7 +301,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                 <Input
                   label="Product Name"
                   name="name"
-                  value={formData.name}
+                  value={formData.name || ""}
                   onChange={handleChange}
                   placeholder="e.g. iPhone 15 Pro Max"
                   required
@@ -202,17 +309,16 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                 <Input
                   label="Slug"
                   name="slug"
-                  value={formData.slug}
+                  value={formData.slug || ""}
                   onChange={handleChange}
                   placeholder="iphone-15-pro-max"
-                  required
                 />
               </div>
 
               <Textarea
                 label="Description"
                 name="description"
-                value={formData.description}
+                value={formData.description || ""}
                 onChange={handleChange}
                 placeholder="Enter a detailed product description..."
                 required
@@ -222,22 +328,20 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                 <Select
                   label="Category"
                   name="category"
-                  value={formData.category}
+                  value={formData.category || ""}
                   onChange={handleChange}
-                  options={categories.map((c) => ({ label: c, value: c }))}
+                  options={categoryOptions}
                   required
                 />
                 <Select
                   label="Brand"
                   name="brand"
-                  value={formData.brand}
+                  value={formData.brand || ""}
                   onChange={handleChange}
-                  options={BrandsData?.map(
-                    (b: { name: string; _id: string }) => ({
-                      label: b.name,
-                      value: b._id,
-                    }),
-                  )}
+                  options={brandsList.map((b) => ({
+                    label: b.name,
+                    value: b._id,
+                  }))}
                   required
                 />
               </div>
@@ -247,7 +351,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                   type="checkbox"
                   id="isFeatured"
                   name="isFeatured"
-                  checked={formData.isFeatured}
+                  checked={Boolean(formData.isFeatured)}
                   onChange={(e) =>
                     setFormData((prev) => ({
                       ...prev,
@@ -424,12 +528,14 @@ export const ProductForm: React.FC<ProductFormProps> = ({
 
           {activeTab === "inventory" && (
             <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 space-y-6 animate-in fade-in slide-in-from-bottom-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <Input
                   label="Price ($)"
                   name="price"
                   type="number"
-                  value={formData.price}
+                  step="any"
+                  min={0}
+                  value={formData.price ?? ""}
                   onChange={handleChange}
                   placeholder="0.00"
                   required
@@ -438,33 +544,188 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                   label="Discount Price ($)"
                   name="discountPrice"
                   type="number"
-                  value={formData.discountPrice}
+                  step="any"
+                  min={0}
+                  value={formData.discountPrice ?? ""}
+                  onChange={handleChange}
+                  placeholder="0.00"
+                />
+                <Input
+                  label="Cost Price ($)"
+                  name="costPrice"
+                  type="number"
+                  step="any"
+                  min={0}
+                  value={formData.costPrice ?? ""}
                   onChange={handleChange}
                   placeholder="0.00"
                 />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {(formData.price ?? 0) > 0 && (formData.costPrice ?? 0) > 0 && (
+                <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-800">
+                  <span>
+                    Estimated Unit Profit:{" "}
+                    <strong>
+                      $
+                      {(
+                        Number(formData.price || 0) -
+                        Number(formData.costPrice || 0)
+                      ).toFixed(2)}
+                    </strong>
+                  </span>
+                  <span>
+                    Profit Margin:{" "}
+                    <strong>
+                      {(
+                        ((Number(formData.price || 0) -
+                          Number(formData.costPrice || 0)) /
+                          Number(formData.price || 1)) *
+                        100
+                      ).toFixed(1)}
+                      %
+                    </strong>
+                  </span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <Input
                   label="Stock Quantity"
                   name="stock"
                   type="number"
-                  value={formData.stock}
+                  min={0}
+                  value={formData.stock ?? ""}
                   onChange={handleChange}
                   placeholder="0"
                   required
                 />
+                <Input
+                  label="Minimum Stock Threshold"
+                  name="minStockThreshold"
+                  type="number"
+                  min={0}
+                  value={formData.minStockThreshold ?? ""}
+                  onChange={handleChange}
+                  placeholder="10"
+                />
                 <Select
                   label="Status"
                   name="status"
-                  value={formData.status}
+                  value={formData.status || "Published"}
                   onChange={handleChange}
                   options={[
-                    { label: "Active", value: "Active" },
-                    { label: "Draft", value: "Inactive" }, // Match API status
+                    { label: "Published", value: "Published" },
+                    { label: "Draft", value: "Draft" },
+                    { label: "Archived", value: "Archived" },
                   ]}
                   required
                 />
+              </div>
+            </div>
+          )}
+
+          {activeTab === "seo" && (
+            <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 space-y-6 animate-in fade-in slide-in-from-bottom-4">
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">
+                  Search Engine Optimization (SEO)
+                </h3>
+                <p className="text-sm text-gray-500 mt-1">
+                  Customize how this product appears in search engine results
+                  and product URLs.
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <Input
+                  label="Meta Title"
+                  name="metaTitle"
+                  maxLength={160}
+                  value={formData.seo?.metaTitle || ""}
+                  onChange={(e) => handleSeoChange("metaTitle", e.target.value)}
+                  placeholder={
+                    formData.name
+                      ? `${formData.name} | Fits`
+                      : "e.g. Buy iPhone 15 Pro Max Online | Fits"
+                  }
+                />
+                <div className="flex justify-between text-xs text-gray-400 px-1">
+                  <span>Recommended length: 50–60 characters</span>
+                  <span
+                    className={cn(
+                      (formData.seo?.metaTitle?.length || 0) > 60 &&
+                        "text-amber-600 font-medium",
+                    )}
+                  >
+                    {formData.seo?.metaTitle?.length || 0} / 60
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Textarea
+                  label="Meta Description"
+                  name="metaDescription"
+                  maxLength={320}
+                  value={formData.seo?.metaDescription || ""}
+                  onChange={(e) =>
+                    handleSeoChange("metaDescription", e.target.value)
+                  }
+                  placeholder="Write a compelling summary to improve click-through rate from search engines..."
+                />
+                <div className="flex justify-between text-xs text-gray-400 px-1">
+                  <span>Recommended length: 120–160 characters</span>
+                  <span
+                    className={cn(
+                      (formData.seo?.metaDescription?.length || 0) > 160 &&
+                        "text-amber-600 font-medium",
+                    )}
+                  >
+                    {formData.seo?.metaDescription?.length || 0} / 160
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-3 items-end">
+                <div className="flex-1 w-full">
+                  <Input
+                    label="URL Slug"
+                    name="slug"
+                    value={formData.slug || ""}
+                    onChange={handleChange}
+                    placeholder="iphone-15-pro-max"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={generateSlugFromName}
+                  className="flex items-center gap-2 shrink-0"
+                >
+                  <Sparkles className="w-4 h-4" /> Generate Slug
+                </Button>
+              </div>
+
+              {/* Search Engine Preview */}
+              <div className="rounded-xl border border-gray-200 bg-gray-50/60 p-5 space-y-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-2">
+                  Search Engine Listing Preview
+                </p>
+                <p className="text-xs text-emerald-700 truncate">
+                  https://fits.store/products/
+                  {formData.slug?.trim() || "product-slug"}
+                </p>
+                <p className="text-lg font-medium text-blue-700 leading-snug line-clamp-1">
+                  {formData.seo?.metaTitle?.trim() ||
+                    formData.name?.trim() ||
+                    "Product Meta Title"}
+                </p>
+                <p className="text-sm text-gray-600 line-clamp-2">
+                  {formData.seo?.metaDescription?.trim() ||
+                    formData.description?.trim() ||
+                    "Add a meta description to preview how this product will appear in Google search results."}
+                </p>
               </div>
             </div>
           )}

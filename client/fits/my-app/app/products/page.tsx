@@ -1,15 +1,18 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import { Formik } from "formik";
 import * as Yup from "yup";
 
 import { useSearchParams } from "next/navigation";
+import { X } from "lucide-react";
 
 import { Breadcrumb, Loader } from "@/components/ui";
 import { useProducts } from "@/hooks/Products/useProducts";
 import { useCartApi } from "@/hooks";
 import { useCart } from "@/contexts/CartContext";
+import type { Product } from "@/types";
 
 import { ProductsBody } from "./_components/ProductsBody";
 import { SIZE_OPTIONS, COLOR_OPTIONS } from "./_components/constants";
@@ -115,20 +118,38 @@ export default function ProductsPage() {
     );
   }
 
+  const pageTitle = search
+    ? `Search results for "${search}"`
+    : category
+      ? category
+      : "All Products";
+
   return (
     <div className="min-h-screen bg-accent">
       <main className="container max-w-[90%] mx-auto px-4 py-8">
         <Breadcrumb
-          items={[{ label: "Home", href: "/" }, { label: "Headphones" }]}
+          items={[{ label: "Home", href: "/" }, { label: pageTitle }]}
         />
 
-        <div className="mb-8">
-          <h1 className="text-2xl font-medium text-gray-900">Headphones</h1>
-          <p className="mt-3 text-sm text-price leading-relaxed max-w-5xl">
-            Sed ut perspiciatis unde omnis iste natus error sit voluptatem
-            accusantium doloremque laudantium, totam rem aperiam, eaque ipsa
-            quae ab illo inventore veritatis et quasi.
-          </p>
+        <div className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-medium text-gray-900">{pageTitle}</h1>
+            <p className="mt-2 text-sm text-price leading-relaxed max-w-5xl">
+              {search
+                ? `Showing ${products.length} matching product${products.length === 1 ? "" : "s"} for "${search}".`
+                : category
+                  ? `Explore our curated ${category} collection.`
+                  : "Browse our full collection of computer accessories and peripherals."}
+            </p>
+          </div>
+          {(search || category || brand) && (
+            <Link
+              href="/products"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-gray-200 text-xs font-medium text-gray-700 hover:text-primary hover:border-primary/40 transition-colors self-start"
+            >
+              <X className="w-3.5 h-3.5" /> Clear filter
+            </Link>
+          )}
         </div>
 
         <Formik

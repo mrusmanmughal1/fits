@@ -9,13 +9,20 @@ import { BRAND_NAME } from "@/constants";
 import {
   LayoutDashboard,
   Users,
+  UserCheck,
   Settings,
   LogOut,
   ShoppingBag,
+  ClipboardList,
+  Boxes,
+  TicketPercent,
+  Star,
+  BarChart3,
   Tags,
   LayoutGrid,
 } from "lucide-react";
 import { useLogout } from "@/hooks/Auth/useLogout";
+import { PageLoader } from "@/components/ui";
 
 export default function AdminLayout({
   children,
@@ -25,24 +32,22 @@ export default function AdminLayout({
   const router = useRouter();
   const pathname = usePathname();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const isHydrated = useAuthStore((s) => s.isHydrated);
   const user = useAuthStore((s) => s.user);
   const { logout } = useLogout();
 
   useEffect(() => {
+    if (!isHydrated) return;
     // If not authenticated or not admin, redirect to login/home
     if (!isAuthenticated) {
-      router.push("/login");
+      router.replace("/login");
     } else if (user?.role !== "admin") {
-      router.push("/");
+      router.replace("/");
     }
-  }, [isAuthenticated, user, router]);
+  }, [isHydrated, isAuthenticated, user, router]);
 
-  if (!isAuthenticated || user?.role !== "admin") {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        Loading...
-      </div>
-    );
+  if (!isHydrated || !isAuthenticated || user?.role !== "admin") {
+    return <PageLoader />;
   }
 
   const handleLogout = () => {
@@ -52,7 +57,13 @@ export default function AdminLayout({
 
   const navItems = [
     { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
+    { name: "Orders", href: "/admin/orders", icon: ClipboardList },
     { name: "Products", href: "/admin/products", icon: ShoppingBag },
+    { name: "Inventory", href: "/admin/inventory", icon: Boxes },
+    { name: "Customers", href: "/admin/customers", icon: UserCheck },
+    { name: "Coupons", href: "/admin/coupons", icon: TicketPercent },
+    { name: "Reviews", href: "/admin/reviews", icon: Star },
+    { name: "Reports", href: "/admin/reports", icon: BarChart3 },
     { name: "Categories", href: "/admin/categories", icon: Tags },
     { name: "Brands", href: "/admin/brands", icon: LayoutGrid },
     { name: "Users", href: "/admin/users", icon: Users },
@@ -78,7 +89,9 @@ export default function AdminLayout({
         <nav className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = pathname === item.href;
+            const isActive =
+              pathname === item.href ||
+              (item.href !== "/admin" && pathname.startsWith(`${item.href}/`));
             return (
               <Link
                 key={item.name}

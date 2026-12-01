@@ -4,11 +4,87 @@ const router = express.Router();
 const productsCtrl = require("../controllers/productsController");
 const brandsCtrl = require("../controllers/brandsController");
 const categoriesCtrl = require("../controllers/categoriesController");
+const dashboardCtrl = require("../controllers/dashboardController");
+const ordersCtrl = require("../controllers/ordersController");
+const inventoryCtrl = require("../controllers/inventoryController");
+const customersCtrl = require("../controllers/customersController");
+const couponsCtrl = require("../controllers/couponsController");
+const reviewsCtrl = require("../controllers/reviewsController");
+const reportsCtrl = require("../controllers/reportsController");
 const validate = require("../middleware/validate");
 
-const { createProduct, updateProduct, idParam: productIdParam } = require("../schemas/product");
+const {
+  createProduct,
+  updateProduct,
+  bulkUpdateProducts,
+  bulkImportProducts,
+  idParam: productIdParam,
+} = require("../schemas/product");
 const { createBrand, updateBrand, idParam: brandIdParam } = require("../schemas/brand");
 const { createCategory, updateCategory, idParam: categoryIdParam } = require("../schemas/category");
+const {
+  idParam: orderIdParam,
+  updateOrderStatus,
+  cancelOrder,
+  refundOrder,
+} = require("../schemas/order");
+const {
+  idParam: inventoryIdParam,
+  adjustStockSchema,
+  updateThresholdSchema,
+} = require("../schemas/inventory");
+const {
+  idParam: couponIdParam,
+  createCouponSchema,
+  updateCouponSchema,
+} = require("../schemas/coupon");
+const {
+  adminReviewIdParam,
+  moderateReviewSchema,
+} = require("../schemas/review");
+
+// =======================
+// ADMIN - DASHBOARD
+// =======================
+
+/**
+ * @swagger
+ * tags:
+ *   name: Admin Dashboard
+ *   description: Admin endpoints for business overview metrics
+ */
+
+/**
+ * @swagger
+ * /api/v1/admin/dashboard:
+ *   get:
+ *     summary: Get business overview metrics for the admin dashboard
+ *     tags: [Admin Dashboard]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: lowStockThreshold
+ *         schema:
+ *           type: integer
+ *           default: 10
+ *         description: Maximum stock quantity considered low stock
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *           enum: [daily, weekly, monthly, yearly]
+ *           default: monthly
+ *         description: Time aggregation period for revenue and orders overview charts
+ *     responses:
+ *       200:
+ *         description: Dashboard overview retrieved successfully
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Forbidden - Admin only
+ */
+router.get("/dashboard", dashboardCtrl.getDashboardOverview);
 
 // =======================
 // ADMIN - PRODUCTS
@@ -86,6 +162,9 @@ const { createCategory, updateCategory, idParam: categoryIdParam } = require("..
  *       404:
  *         description: Product not found
  */
+router.get("/products/export", productsCtrl.exportProducts);
+router.post("/products/bulk-import", validate(bulkImportProducts), productsCtrl.bulkImportProducts);
+router.put("/products/bulk-update", validate(bulkUpdateProducts), productsCtrl.bulkUpdateProducts);
 router.post("/products", validate(createProduct), productsCtrl.createProduct);
 router.put("/products/:id", validate(productIdParam, "params"), validate(updateProduct), productsCtrl.updateProduct);
 router.delete("/products/:id", validate(productIdParam, "params"), productsCtrl.deleteProduct);
@@ -346,5 +425,122 @@ router.get("/brands", brandsCtrl.listBrands);
 router.post("/brands", validate(createBrand), brandsCtrl.createBrand);
 router.put("/brands/:id", validate(brandIdParam, "params"), validate(updateBrand), brandsCtrl.updateBrand);
 router.delete("/brands/:id", validate(brandIdParam, "params"), brandsCtrl.deleteBrand);
+
+// =======================
+// ADMIN - ORDERS
+// =======================
+
+router.get("/orders", ordersCtrl.listAdminOrders);
+router.get("/orders/:id", validate(orderIdParam, "params"), ordersCtrl.getAdminOrderById);
+router.patch(
+  "/orders/:id/status",
+  validate(orderIdParam, "params"),
+  validate(updateOrderStatus),
+  ordersCtrl.updateOrderStatus,
+);
+router.post(
+  "/orders/:id/cancel",
+  validate(orderIdParam, "params"),
+  validate(cancelOrder),
+  ordersCtrl.cancelOrder,
+);
+router.post(
+  "/orders/:id/refund",
+  validate(orderIdParam, "params"),
+  validate(refundOrder),
+  ordersCtrl.refundOrder,
+);
+
+// =======================
+// ADMIN - INVENTORY
+// =======================
+
+router.get("/inventory", inventoryCtrl.getInventoryOverview);
+router.post(
+  "/inventory/adjust",
+  validate(adjustStockSchema),
+  inventoryCtrl.adjustStock,
+);
+router.patch(
+  "/inventory/:id/threshold",
+  validate(inventoryIdParam, "params"),
+  validate(updateThresholdSchema),
+  inventoryCtrl.updateMinThreshold,
+);
+router.get("/inventory/movements", inventoryCtrl.getStockMovements);
+router.get("/inventory/report", inventoryCtrl.getMovementReport);
+
+// =======================
+// ADMIN - CUSTOMERS
+// =======================
+
+router.get("/customers", customersCtrl.listAdminCustomers);
+router.get(
+  "/customers/:id",
+  validate(inventoryIdParam, "params"),
+  customersCtrl.getAdminCustomerById,
+);
+router.patch(
+  "/customers/:id/status",
+  validate(inventoryIdParam, "params"),
+  validate(customersCtrl.updateCustomerStatusSchema),
+  customersCtrl.updateCustomerStatus,
+);
+
+// =======================
+// ADMIN - COUPONS & DISCOUNTS
+// =======================
+
+router.get("/coupons", couponsCtrl.listAdminCoupons);
+router.get(
+  "/coupons/:id",
+  validate(couponIdParam, "params"),
+  couponsCtrl.getAdminCouponById,
+);
+router.post(
+  "/coupons",
+  validate(createCouponSchema),
+  couponsCtrl.createAdminCoupon,
+);
+router.put(
+  "/coupons/:id",
+  validate(couponIdParam, "params"),
+  validate(updateCouponSchema),
+  couponsCtrl.updateAdminCoupon,
+);
+router.patch(
+  "/coupons/:id/toggle",
+  validate(couponIdParam, "params"),
+  couponsCtrl.toggleCouponStatus,
+);
+router.delete(
+  "/coupons/:id",
+  validate(couponIdParam, "params"),
+  couponsCtrl.deleteAdminCoupon,
+);
+
+// =======================
+// ADMIN - REVIEWS
+// =======================
+
+router.get("/reviews", reviewsCtrl.listAdminReviews);
+router.patch(
+  "/reviews/:id/status",
+  validate(adminReviewIdParam, "params"),
+  validate(moderateReviewSchema),
+  reviewsCtrl.moderateAdminReview,
+);
+router.delete(
+  "/reviews/:id",
+  validate(adminReviewIdParam, "params"),
+  reviewsCtrl.deleteAdminReview,
+);
+
+// =======================
+// ADMIN - REPORTS & ANALYTICS
+// =======================
+
+router.get("/reports", reportsCtrl.getAdminReports);
+router.get("/reports/export", reportsCtrl.exportAdminReports);
 
 module.exports = router;

@@ -5,6 +5,7 @@ import { CartProvider } from "@/contexts/CartContext";
 import { ReactQueryProvider } from "@/components/providers/ReactQueryProvider";
 import { SoundProvider } from "@/components/providers/SoundProvider";
 import { Footer, Header } from "@/components";
+import { CompareTray } from "@/components/features/CompareTray";
 
 const poppins = Poppins({
   subsets: ["latin"],
@@ -29,6 +30,7 @@ export default function RootLayout({
             <SoundProvider>
               <Header />
               {children}
+              <CompareTray />
               <Footer />
             </SoundProvider>
           </CartProvider>

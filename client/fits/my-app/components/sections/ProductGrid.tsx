@@ -1,7 +1,7 @@
 "use client";
 import React, { useState } from "react";
 import { Product } from "@/types";
-import { ProductCard } from "@/components/features/ProductCard";
+import { ProductCard } from "@/app/products/_components/ProductCard";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Pagination, Autoplay } from "swiper/modules";
 import { ChevronLeft, ChevronRight } from "lucide-react";

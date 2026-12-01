@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Formik, Form, Field, ErrorMessage } from "formik";
-import { AuthBreadcrumb, Button } from "@/components/ui";
+import { AuthBreadcrumb, Button, PageLoader } from "@/components/ui";
 import { useLogin } from "@/hooks/Auth/useLogin";
 import { loginValidationSchema } from "@/lib/validation/auth";
 import { useAuthStore } from "@/stores/authStore";
@@ -27,7 +27,7 @@ export default function LoginPage() {
     }
   }, [isAuthenticated, user, router]);
 
-  if (isAuthenticated) return null;
+  if (isAuthenticated) return <PageLoader />;
 
   const handleSubmit = async (
     values: { email: string; password: string },

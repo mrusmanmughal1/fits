@@ -1,6 +1,6 @@
 // Feature Components - Feature-specific components
-export { ProductCard } from "./ProductCard";
-export type { ProductCardProps } from "./ProductCard";
+export { ProductCard } from "../../app/products/_components/ProductCard";
+export type { ProductCardProps } from "../../app/products/_components/ProductCard";
 export { ProductListItem } from "./ProductListItem";
 
 export { StarRating } from "./StarRating";

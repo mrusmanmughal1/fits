@@ -12,6 +12,7 @@ import {
 import type { Product } from "@/types";
 import { SocialShare } from "./SocialShare";
 import { PolicySection } from "./PolicySection";
+import { CompareButton } from "@/components/features/CompareButton";
 
 interface ProductPageProps {
   params: Promise<{
@@ -24,8 +25,11 @@ export async function generateMetadata({ params }: ProductPageProps) {
   try {
     const { data: product } = await productsService.getProduct(id);
     return {
-      title: `${product.name} | Fits`,
-      description: product.description || `Details for ${product.name}`,
+      title: product.seo?.metaTitle?.trim() || `${product.name} | Fits`,
+      description:
+        product.seo?.metaDescription?.trim() ||
+        product.description ||
+        `Details for ${product.name}`,
     };
   } catch (error) {
     return {
@@ -247,10 +251,21 @@ export default async function ProductPage({ params }: ProductPageProps) {
             </div>
 
             {/* Quantity and Actions (reusable) */}
-            <div className="mb-8 border-t border-gray-300 pt-4">
+            <div className="mb-8 border-t border-gray-300 pt-4 space-y-3">
               <AddToCartPanel
                 product={product}
                 inStock={productView.cart.inStock}
+              />
+              <CompareButton
+                product={{
+                  id: product._id || product.id,
+                  name: product.name,
+                  price: product.price,
+                  salePrice: product.discountPrice || product.salePrice,
+                  image: product.images?.[0],
+                  category: product.category,
+                }}
+                className="w-full"
               />
             </div>
 
